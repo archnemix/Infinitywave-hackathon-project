@@ -73,12 +73,18 @@ export function getClinicNow(): string {
 }
 
 function parts(dateStr: string): { y: number; m: number; d: number } {
-  if (!DATE_RE.test(dateStr)) {
+  // Tolerate full ISO datetimes ("2026-12-16T16:00:00+05:00") by using
+  // their date part — callers sometimes pass appointment start timestamps.
+  const day =
+    dateStr.length > 10 && (dateStr[10] === "T" || dateStr[10] === " ")
+      ? dateStr.slice(0, 10)
+      : dateStr;
+  if (!DATE_RE.test(day)) {
     throw new Error(`Invalid date string: ${dateStr}`);
   }
-  const y = Number(dateStr.slice(0, 4));
-  const m = Number(dateStr.slice(5, 7));
-  const d = Number(dateStr.slice(8, 10));
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7));
+  const d = Number(day.slice(8, 10));
   return { y, m, d };
 }
 

@@ -27,8 +27,7 @@ export async function POST(req: Request) {
     }
     const failure = dbFailure(error, "reset demo data");
     console.error("[api] reset_demo_data failed:", describeError(error));
-    // TEMP debug: surface the real error for e2e diagnosis (remove after fix).
-    return jsonError(failure.status, failure.code, `${failure.message} :: ${describeError(error)}`);
+    return jsonError(failure.status, failure.code, failure.message);
   }
 
   return Response.json({ ok: true });
