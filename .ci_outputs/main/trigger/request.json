@@ -1,6 +1,6 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T07:20:00Z",
-  "attempt": 4,
-  "note": "string-token columns normalized to empty string"
+  "requested_at": "2026-12-15T07:35:00Z",
+  "attempt": 5,
+  "note": "reset error debug + privacy assertion fix"
 }
