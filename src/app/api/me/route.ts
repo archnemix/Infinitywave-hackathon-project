@@ -12,7 +12,7 @@ export async function GET(req: Request) {
     user: {
       id: profile.id,
       email: profile.email,
-      fullName: profile.fullName,
+      fullName: profile.fullName ?? "",
       role: profile.role,
     },
   });

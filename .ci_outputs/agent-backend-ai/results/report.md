@@ -9,7 +9,7 @@ so no GitHub Actions run was needed.
 |---|---|
 | `npx vitest run` (with `NEXT_PUBLIC_CLINIC_TODAY=2026-12-15`) | **PASSED** — 9 files, 74 tests |
 | `npx tsc --noEmit` | **PASSED** — no type errors |
-| `npm run build` (Next 15.5.29, env: clinic date + placeholder Supabase URL/key) | **PASSED** — 9 API routes compiled as dynamic (ƒ) |
+| `npm run build` (Next 15.5.29, clinic date + placeholder Supabase URL/key) | **PASSED** — 9 API routes compiled as dynamic (ƒ) |
 | `next start` + curl every route without a bearer token | **PASSED** — all return `401 {"error":{"code":"UNAUTHORIZED","message":"Please sign in to continue."}}` |
 
 Raw vitest tail:
@@ -28,58 +28,70 @@ Raw vitest tail:
       Tests  74 passed (74)
 ```
 
-Not run: end-to-end chat against a live Supabase project + OpenRouter key
-(no credentials in this sandbox, and the live DB currently blocks the app —
-see below).
+Not run: a real end-to-end chat turn (needs a live `OPENROUTER_API_KEY` and a
+signed-in patient session — neither is available in this sandbox).
 
-## BLOCKER for the main AI — live database privileges / RLS
+## Target project
 
-Target project looks like **`archnemix's Project` (ref `mmcwjkqlvxcxrtzsichm`)**:
-schema, seed (3 doctors, 3 appointments, 9 profiles) and the
-`appointments_doctor_start_booked_uidx` partial unique index all match
-`supabase/migrations/202612150001_init.sql`.
+`archnemix's Project` (**ref `mmcwjkqlvxcxrtzsichm`**) matches
+`supabase/migrations/202612150001_init.sql`: `profiles.display_name`,
+`doctors.slug/start_time/end_time/display_order`, `appointments.reason`,
+`change_logs.by_user_id/by_role`, `chat_messages`, `pending_actions.action`,
+plus `appointments_doctor_start_booked_uidx` and seeded data
+(3 doctors, 3 appointments, 9 profiles).
 
-Two gaps stop every authenticated read/write in the app (not just my routes):
+## DB fix applied (approved: grants only)
 
-1. **Table privileges for `authenticated` are missing.** `pg_class.relacl` is
-   `{postgres=arwdDxtm/postgres,anon=Dxtm/postgres,authenticated=Dxtm/postgres,service_role=Dxtm/postgres}`
-   → `authenticated` has TRUNCATE/REFERENCES/TRIGGER/MAINTAIN but **no
-   SELECT / INSERT / UPDATE / DELETE** on any `public` table. PostgREST
-   therefore answers `42501 permission denied for table …` before RLS is even
-   evaluated.
-2. **`pending_actions` has no SELECT policy** (only `pending_insert` and
-   `pending_update`). `/api/proposals/:id/confirm` must re-load the proposal to
-   re-validate it, so it needs to read the caller's own pending rows.
-
-Proposed migration (needs main-AI approval — `supabase/**` is out of my scope):
+`authenticated` had only `TRUNCATE, REFERENCES, TRIGGER, MAINTAIN` on every
+`public` table (no SELECT/INSERT/UPDATE/DELETE), so PostgREST failed with
+`42501 permission denied` before RLS was evaluated. Applied:
 
 ```sql
--- table privileges for the RLS-bound API role
-grant select, insert, update on public.appointments   to authenticated;
-grant select, insert         on public.change_logs    to authenticated;
-grant select, insert         on public.chat_messages  to authenticated;
-grant select                 on public.profiles       to authenticated;
-grant select                 on public.doctors        to authenticated;
+grant select, insert, update on public.appointments    to authenticated;
+grant select, insert         on public.change_logs     to authenticated;
+grant select, insert         on public.chat_messages   to authenticated;
+grant select                 on public.profiles        to authenticated;
+grant select                 on public.doctors         to authenticated;
 grant select, insert, update on public.pending_actions to authenticated;
+```
 
--- proposals are read back by the confirm/cancel endpoints
+Verified afterwards (transaction as `authenticated`, claims = Bilal, rolled back):
+`appointments` 1 row, `doctors` 3 rows, `profiles` 1 row, `chat_messages`/
+`change_logs`/`pending_actions` 0 rows — no permission errors any more.
+
+## STILL BLOCKING — `pending_actions` needs a SELECT policy (one line)
+
+Measured in the same way, as `authenticated` (Bilal), inside a rolled-back tx:
+
+| Probe | Result |
+|---|---|
+| `insert into pending_actions …` (no RETURNING) | **succeeds** |
+| `insert … returning id` | **fails** `42501: new row violates row-level security policy for table "pending_actions"` |
+| `select … from pending_actions` | 0 rows (silently filtered) |
+
+Postgres checks SELECT policies against `RETURNING` rows, so with no SELECT
+policy the API cannot read back a proposal id, and `/api/proposals/:id/confirm`
+cannot re-load the proposal it must re-validate. Consequence until fixed:
+`propose_booking` / `propose_reschedule` / `propose_cancel` return a friendly
+error and never show a confirmation card, and confirm/cancel return 404.
+
+Fix (main AI owns `supabase/**`):
+
+```sql
 drop policy if exists pending_select on public.pending_actions;
 create policy "pending_select" on public.pending_actions
   for select to authenticated
   using (patient_id = (select auth.uid()));
 ```
 
-With those two changes the write paths in my routes match the existing policies:
-`appointments_insert/appointments_update` (patient = uid),
-`change_logs_insert` (`by_user_id = auth.uid()` — my code always sets
-`by_user_id` to the caller), `chat_insert`, `pending_insert`/`pending_update`.
+Existing policies already match the write paths in the routes:
+`appointments_insert`/`appointments_update` (patient = uid),
+`change_logs_insert` (`by_user_id = auth.uid()` — the executor always sets it),
+`chat_insert`, `pending_insert`/`pending_update`.
 
-## Second finding (informational)
+## Informational: the other project is still legacy
 
-The other project in the org, **`shifacare-clinic` (ref `hsjlhmlesyhnwxqcllui`)**,
-still has the *legacy* schema (`profiles.full_name`, `doctors.open_minute/close_minute`,
-`appointments.note`, `change_log`, `chats`, `pending_actions.type`) and the repo
-migration has **not** been applied there. If that project is used, the migration
-must be applied first; my code targets the migration's schema (`display_name`,
-`start_time/end_time`, `reason`, `change_logs`, `chat_messages`,
-`pending_actions.action`).
+`shifacare-clinic` (ref `hsjlhmlesyhnwxqcllui`) still has the pre-migration
+schema (`profiles.full_name`, `doctors.open_minute/close_minute`,
+`appointments.note`, `change_log`, `chats`, `pending_actions.type`). Do not
+point the app at it unless the migration is applied there first.
