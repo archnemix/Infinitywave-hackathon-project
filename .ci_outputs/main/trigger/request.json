@@ -1,0 +1,6 @@
+{
+  "run": "e2e",
+  "requested_at": "2026-12-15T07:55:00Z",
+  "attempt": 7,
+  "note": "clean DB after safeupdate fix"
+}
