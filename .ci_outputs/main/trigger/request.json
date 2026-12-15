@@ -1,6 +1,6 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T07:00:00Z",
-  "attempt": 3,
-  "note": "instance_id reverted to uuid.Nil per GoTrue v2.199 source"
+  "requested_at": "2026-12-15T07:20:00Z",
+  "attempt": 4,
+  "note": "string-token columns normalized to empty string"
 }
