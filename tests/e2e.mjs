@@ -162,6 +162,12 @@ const tokens = {};
 async function main() {
   await waitServer();
 
+  await test("control: legacy GoTrue-created user can log in", async () => {
+    // Temporary diagnostic: proves whether GoTrue login works globally.
+    // Remove together with the legacy demo@triage.local user during cleanup.
+    await login("demo@triage.local");
+  });
+
   await test("all 8 demo logins work", async () => {
     for (const [email] of ACCOUNTS) tokens[email] = await login(email);
   });
