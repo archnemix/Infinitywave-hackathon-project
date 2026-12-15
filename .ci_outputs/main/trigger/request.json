@@ -1,5 +1,6 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T06:30:00Z",
-  "commit": "e2e suite ready"
+  "requested_at": "2026-12-15T06:45:00Z",
+  "attempt": 2,
+  "note": "after auth row normalization + control test"
 }
