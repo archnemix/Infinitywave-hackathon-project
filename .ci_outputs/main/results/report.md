@@ -1,6 +1,6 @@
 # Main AI E2E report
 
-Commit: 2f5daa09b43f4b34b03fcd7399c3e719a4b5c6c2
+Commit: 60a427f105c8b2be09cf32e0bce7a34ff4ad34ce
 AI tests: SKIPPED (no OPENROUTER_API_KEY)
 
 **Result: FAILURES** — 2/13 passed
@@ -25,12 +25,12 @@ AI tests: SKIPPED (no OPENROUTER_API_KEY)
 
 ### control: legacy GoTrue-created user can log in
 ```
-login demo@triage.local -> HTTP 400: {"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}
+login demo@triage.local -> HTTP 500: {"code":500,"error_code":"unexpected_failure","msg":"Database error querying schema","error_id":"01a27877-fd78-7cb2-a9ea-c84262012936"}
 ```
 
 ### all 8 demo logins work
 ```
-login reception@shifacare.example -> HTTP 400: {"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}
+login reception@shifacare.example -> HTTP 500: {"code":500,"error_code":"unexpected_failure","msg":"Database error querying schema","error_id":"01a27878-0118-7b5a-bab2-24ccf87a8372"}
 ```
 
 ### /api/me returns correct roles
