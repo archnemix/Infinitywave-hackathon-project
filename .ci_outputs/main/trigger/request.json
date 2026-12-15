@@ -1,6 +1,7 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T07:55:00Z",
-  "attempt": 7,
-  "note": "clean DB after safeupdate fix"
+  "requested_at": "2026-12-15T08:15:00Z",
+  "attempt": 8,
+  "note": "FINAL: live production target + AI tests",
+  "base_url": "https://shifacare-clinic-archnemix-1436s-projects.vercel.app"
 }
