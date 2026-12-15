@@ -1,6 +1,6 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T07:35:00Z",
-  "attempt": 5,
-  "note": "reset error debug + privacy assertion fix"
+  "requested_at": "2026-12-15T07:45:00Z",
+  "attempt": 6,
+  "note": "safeupdate fix on reset deletes"
 }
