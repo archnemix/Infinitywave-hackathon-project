@@ -155,7 +155,9 @@ async function callOnce(
     tools: request.tools,
     tool_choice: request.toolChoice ?? "auto",
     temperature: request.temperature ?? 0.2,
-    max_tokens: request.maxTokens ?? 700,
+    // Reasoning models (e.g. gpt-oss) count thinking tokens against this
+    // budget — 700 truncated them mid-reasoning and broke tool calls.
+    max_tokens: request.maxTokens ?? 4096,
   });
 }
 

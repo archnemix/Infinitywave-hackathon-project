@@ -101,7 +101,7 @@ export async function runAssistantTurn(input: ChatTurnInput): Promise<ChatTurnRe
         // On the final step the model must answer in words, not call more tools.
         toolChoice: lastIteration ? "none" : "auto",
         temperature: 0.2,
-        maxTokens: 700,
+        maxTokens: 4096,
       },
       { env: input.env }
     );
@@ -114,7 +114,10 @@ export async function runAssistantTurn(input: ChatTurnInput): Promise<ChatTurnRe
     const calls = toolCalls(message);
     if (calls.length === 0) {
       content = (message.content ?? "").trim();
-      break;
+      if (content) break;
+      // Empty answer with no tool calls — usually a truncated reasoning
+      // budget. Retry within the iteration budget instead of giving up.
+      continue;
     }
 
     messages.push({
