@@ -221,10 +221,11 @@ begin
   end if;
 
   -- wipe everything dynamic
-  delete from public.change_logs;
-  delete from public.pending_actions;
-  delete from public.chat_messages;
-  delete from public.appointments;
+  -- (WHERE clauses required: PostgREST sessions run with pg_safeupdate.)
+  delete from public.change_logs   where id is not null;
+  delete from public.pending_actions where id is not null;
+  delete from public.chat_messages where id is not null;
+  delete from public.appointments where id is not null;
 
   -- resolve ids by natural keys
   select id into v_nadia  from public.doctors where slug = 'nadia';
