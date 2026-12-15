@@ -1,0 +1,95 @@
+name: Main AI E2E
+
+# Remote execution for the main AI (sandbox cannot reach supabase.co).
+# Follows docs/GITHUB_ACTIONS_WORKAROUND.md: triggered ONLY by the
+# .ci_outputs/main/trigger/** path; results committed to .ci_outputs/main/results/.
+
+on:
+  push:
+    branches:
+      - arena/dbb787dd-infinitywave-hackathon-project
+    paths:
+      - '.ci_outputs/main/trigger/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: main-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Build
+        env:
+          # public configuration (safe in logs — these ship in the browser bundle anyway)
+          NEXT_PUBLIC_SUPABASE_URL: https://mmcwjkqlvxcxrtzsichm.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__Tz36nkquKmvLpnPxBwZ3w_z_Tt89z7
+          NEXT_PUBLIC_CLINIC_TODAY: '2026-12-15'
+          OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+          OPENROUTER_MODEL: meta-llama/llama-3.3-70b-instruct:free
+        run: npm run build
+
+      - name: Start server
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://mmcwjkqlvxcxrtzsichm.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__Tz36nkquKmvLpnPxBwZ3w_z_Tt89z7
+          NEXT_PUBLIC_CLINIC_TODAY: '2026-12-15'
+          OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+          OPENROUTER_MODEL: meta-llama/llama-3.3-70b-instruct:free
+        run: |
+          npx next start -p 3000 &
+          echo $! > server.pid
+
+      - name: Run E2E suite
+        id: e2e
+        continue-on-error: true
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          NEXT_PUBLIC_SUPABASE_URL: https://mmcwjkqlvxcxrtzsichm.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__Tz36nkquKmvLpnPxBwZ3w_z_Tt89z7
+          NEXT_PUBLIC_CLINIC_TODAY: '2026-12-15'
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+          OPENROUTER_MODEL: meta-llama/llama-3.3-70b-instruct:free
+          E2E_REPORT: .ci_outputs/main/results/report.md
+        run: node tests/e2e.mjs
+
+      - name: Stop server
+        if: always()
+        run: kill $(cat server.pid) 2>/dev/null || true
+
+      - name: Commit results
+        if: always()
+        run: |
+          mkdir -p .ci_outputs/main/results
+          if [ ! -f .ci_outputs/main/results/report.md ]; then
+            echo "# Main AI E2E report" > .ci_outputs/main/results/report.md
+            echo "" >> .ci_outputs/main/results/report.md
+            echo "E2E step did not produce a report. outcome=${{ steps.e2e.outcome }}" >> .ci_outputs/main/results/report.md
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci_outputs/main/results/
+          git diff --cached --quiet || {
+            git commit -m "ci: record main e2e results (outcome=${{ steps.e2e.outcome }})"
+            git push
+          }
