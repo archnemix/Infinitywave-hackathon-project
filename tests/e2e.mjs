@@ -19,7 +19,7 @@ import { dirname } from "node:path";
 const BASE = process.env.E2E_BASE_URL || "http://localhost:3000";
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const AI_KEY = process.env.OPENROUTER_API_KEY || "";
+const AI_KEY = process.env.OPENROUTER_API_KEY || process.env.E2E_AI || "";
 const REPORT = process.env.E2E_REPORT || ".ci_outputs/main/results/report.md";
 
 if (!SB_URL || !SB_KEY) {
