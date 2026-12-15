@@ -1,6 +1,6 @@
 {
   "run": "e2e",
-  "requested_at": "2026-12-15T07:45:00Z",
-  "attempt": 6,
-  "note": "safeupdate fix on reset deletes"
+  "requested_at": "2026-12-15T07:55:00Z",
+  "attempt": 7,
+  "note": "clean DB after safeupdate fix"
 }
