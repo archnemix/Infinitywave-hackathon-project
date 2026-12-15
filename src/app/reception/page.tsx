@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { formatDateShort } from "@/lib/clinic";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { AppointmentDTO, DoctorDTO, Profile } from "@/lib/types";
 import { ClinicDateBadge } from "@/components/ClinicDateBadge";
-import { ReceptionFilters } from "@/components/reception/ReceptionFilters";
 import { AppointmentsTable } from "@/components/reception/AppointmentsTable";
+import { ReceptionFilters } from "@/components/reception/ReceptionFilters";
+import { ResetDemoButton } from "@/components/reception/ResetDemoButton";
+import { StatCards } from "@/components/reception/StatCards";
+import { Toast, type ToastState } from "@/components/reception/Toast";
 
 type AuthState = "checking" | "ready" | "error";
 
@@ -17,9 +21,28 @@ function messageOf(err: unknown): string {
     : "Something went wrong. Please try again.";
 }
 
+/** "2026-12-18" → "Fri 18 Dec 2026"; falls back to the raw value if invalid. */
+function safeDateShort(date: string): string {
+  try {
+    return formatDateShort(date);
+  } catch {
+    return date;
+  }
+}
+
+/** Describes the current filter in the empty state, e.g. "for Dr. Nadia Rehman on Fri 18 Dec 2026". */
+function emptyMessageFor(doctor: DoctorDTO | undefined, date: string): string {
+  const parts: string[] = [];
+  if (doctor) parts.push(`for ${doctor.name}`);
+  if (date) parts.push(`on ${safeDateShort(date)}`);
+  return parts.length
+    ? `No appointments ${parts.join(" ")}.`
+    : "No appointments yet.";
+}
+
 /**
- * /reception — all appointments with doctor/date filters.
- * Role guard: signed out → /login, non-reception → /patient.
+ * /reception — every appointment in the clinic, with doctor/date filters and
+ * the demo reset. Role guard: signed out → /login, non-reception → /patient.
  */
 export default function ReceptionPage() {
   const router = useRouter();
@@ -33,10 +56,16 @@ export default function ReceptionPage() {
   const [date, setDate] = useState("");
 
   const [appointments, setAppointments] = useState<AppointmentDTO[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [resetting, setResetting] = useState(false);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  function showToast(tone: ToastState["tone"], message: string) {
+    setToast({ id: Date.now(), tone, message });
+  }
 
   // Role guard.
   useEffect(() => {
@@ -89,7 +118,7 @@ export default function ReceptionPage() {
     };
   }, [auth]);
 
-  // Appointments, re-queried whenever a filter changes.
+  // Appointments — loaded on mount and re-queried whenever a filter or reload changes.
   useEffect(() => {
     if (auth !== "ready") return;
     let cancelled = false;
@@ -117,26 +146,25 @@ export default function ReceptionPage() {
     };
   }, [auth, doctorSlug, date, reloadKey]);
 
+  const selectedDoctor = useMemo(
+    () => doctors.find((d) => d.slug === doctorSlug),
+    [doctors, doctorSlug]
+  );
+  const emptyMessage = emptyMessageFor(selectedDoctor, date);
+
+  const bookedCount = appointments.filter((a) => a.status === "BOOKED").length;
+  const cancelledCount = appointments.length - bookedCount;
+
   async function handleLogout() {
     await supabaseBrowser.auth.signOut();
     router.replace("/login");
   }
 
+  /** Throws on failure so the reset dialog can show the error. */
   async function handleReset() {
-    const ok = window.confirm(
-      "Reset demo data? All bookings and change history will be removed and the three seed appointments restored."
-    );
-    if (!ok) return;
-    setResetting(true);
-    setListError(null);
-    try {
-      await api<{ ok: true }>("/api/reception/reset", { method: "POST" });
-      setReloadKey((k) => k + 1);
-    } catch (err) {
-      setListError(messageOf(err));
-    } finally {
-      setResetting(false);
-    }
+    await api<{ ok: true }>("/api/reception/reset", { method: "POST" });
+    setReloadKey((k) => k + 1);
+    showToast("success", "Demo data reset. The three seed appointments are back.");
   }
 
   if (auth === "checking") {
@@ -165,22 +193,19 @@ export default function ReceptionPage() {
     );
   }
 
-  const bookedCount = appointments.filter((a) => a.status === "BOOKED").length;
-  const cancelledCount = appointments.length - bookedCount;
-
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-lg font-semibold text-slate-900">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
               ShifaCare — Reception
             </h1>
             <ClinicDateBadge />
           </div>
           <div className="flex items-center gap-3">
             {profile && (
-              <span className="hidden text-sm text-slate-500 sm:inline">
+              <span className="hidden text-sm text-slate-500 lg:inline">
                 {profile.email}
               </span>
             )}
@@ -196,8 +221,8 @@ export default function ReceptionPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 px-6 py-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+        <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-end lg:justify-between">
           <ReceptionFilters
             doctors={doctors}
             doctorSlug={doctorSlug}
@@ -205,7 +230,7 @@ export default function ReceptionPage() {
             date={date}
             onDateChange={setDate}
           />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setReloadKey((k) => k + 1)}
@@ -214,39 +239,48 @@ export default function ReceptionPage() {
             >
               Refresh
             </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={resetting}
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
-            >
-              {resetting ? "Resetting…" : "Reset demo data"}
-            </button>
+            <ResetDemoButton onReset={handleReset} />
           </div>
-        </div>
+        </section>
 
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h2 className="text-base font-semibold text-slate-900">
-            Appointments
-          </h2>
-          <p className="text-sm text-slate-500" data-testid="appointment-counts">
-            {loading && appointments.length === 0
-              ? "Loading…"
-              : `${bookedCount} booked · ${cancelledCount} cancelled`}
+        <StatCards
+          total={appointments.length}
+          booked={bookedCount}
+          cancelled={cancelledCount}
+          loading={loading && appointments.length === 0}
+        />
+
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-base font-semibold text-slate-900">Appointments</h2>
+          <p className="text-xs text-slate-500">
+            All bookings and changes across the clinic
           </p>
         </div>
 
         {listError && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            {listError}
+            <span>{listError}</span>
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              className="font-medium underline underline-offset-2"
+            >
+              Retry
+            </button>
           </div>
         )}
 
-        <AppointmentsTable appointments={appointments} loading={loading} />
+        <AppointmentsTable
+          appointments={appointments}
+          loading={loading}
+          emptyMessage={emptyMessage}
+        />
       </main>
+
+      <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }
