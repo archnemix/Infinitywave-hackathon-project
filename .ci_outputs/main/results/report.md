@@ -1,9 +1,9 @@
 # Main AI E2E report
 
-Commit: 4e8d34adeb9b0962ac24de711c7b19d112eff1ed
+Commit: 4b8ef2a3f0d5e972fb384d311cdcb875d0190891
 AI tests: SKIPPED (no OPENROUTER_API_KEY)
 
-**Result: FAILURES** — 12/13 passed
+**Result: FAILURES** — 10/13 passed
 
 | Status | Test |
 |---|---|
@@ -11,19 +11,29 @@ AI tests: SKIPPED (no OPENROUTER_API_KEY)
 | ✅ pass | all 8 demo logins work |
 | ✅ pass | /api/me returns correct roles |
 | ✅ pass | unauthenticated request is rejected 401 |
-| ✅ pass | seed appointments exact (3, correct patients/doctors/times) |
-| ✅ pass | patient sees ONLY own appointments (privacy) |
+| ❌ FAIL | seed appointments exact (3, correct patients/doctors/times) |
+| ❌ FAIL | patient sees ONLY own appointments (privacy) |
 | ✅ pass | doctors catalog has the 3 seeded doctors |
 | ✅ pass | availability: booked slot excluded, closed day empty |
 | ✅ pass | double booking BLOCKED (409 + alternatives offered) |
-| ✅ pass | valid proposal CONFIRMS: booking saved and visible |
+| ❌ FAIL | valid proposal CONFIRMS: booking saved and visible |
 | ✅ pass | proposal CANCEL changes nothing |
-| ❌ FAIL | reception reset restores exact seed |
+| ✅ pass | reception reset restores exact seed |
 | ✅ pass | patient cannot call reception reset (403) |
 
 ## Failures
 
-### reception reset restores exact seed
+### seed appointments exact (3, correct patients/doctors/times)
 ```
-reset -> 503 {"error":{"code":"DB_ERROR","message":"The clinic database is busy. Please try again in a moment. :: 21000 | DELETE requires a WHERE clause"}}
+reception sees 4, want 3
+```
+
+### patient sees ONLY own appointments (privacy)
+```
+hira should start with 0
+```
+
+### valid proposal CONFIRMS: booking saved and visible
+```
+confirm -> 409 {"error":{"code":"SLOT_TAKEN","message":"That slot has just been taken by someone else. The next free times with Dr. Nadia Rehman are available below.","alternatives":[{"startAt":"2026-12-18T10:00:00+05:00","label":"Fri 18 Dec 2026, 10:00","doctorSlug":"nadia","doctorName":"Dr. Nadia Rehman"},{"startAt":"2026-12-18T10:30:00+05:00","label":"Fri 18 Dec 2026, 10:30","doctorSlug":"nadia","doctorName":"Dr. Nadia Rehman"},{"startAt":"2026-12-18T11:30:00+05:00","label":"Fri 18 Dec 2026, 11:30","doctorSlug":"nadia","doctorName":"Dr. Nadia Rehman"}]}}
 ```
