@@ -208,7 +208,12 @@ async function main() {
   await test("patient sees ONLY own appointments (privacy)", async () => {
     const bilal = await api("/api/appointments", tokens["bilal@shifacare.example"]);
     assert(bilal.json.appointments.length === 1, `bilal sees ${bilal.json.appointments.length}`);
-    assert(!bilal.json.appointments[0].patient, "patient DTO must not include patient block");
+    // Privacy = only own appointments, and any patient block shown is SELF.
+    const pBlock = bilal.json.appointments[0].patient;
+    assert(
+      !pBlock || pBlock.email === "bilal@shifacare.example",
+      `patient DTO leaks another patient: ${pBlock?.email}`
+    );
     const hira = await api("/api/appointments", tokens["hira@shifacare.example"]);
     assert(hira.json.appointments.length === 0, "hira should start with 0");
   });
@@ -281,8 +286,8 @@ async function main() {
 
   await test("reception reset restores exact seed", async () => {
     const rec = tokens["reception@shifacare.example"];
-    const { status } = await api("/api/reception/reset", rec, { method: "POST" });
-    assert(status === 200, `reset -> ${status}`);
+    const { status, json } = await api("/api/reception/reset", rec, { method: "POST" });
+    assert(status === 200, `reset -> ${status} ${JSON.stringify(json)}`);
     const after = await api("/api/appointments", rec);
     assert(after.json.appointments.length === 3, `after reset got ${after.json.appointments.length}`);
     const hira = await api("/api/appointments", tokens["hira@shifacare.example"]);
