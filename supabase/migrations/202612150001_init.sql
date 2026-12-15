@@ -173,9 +173,24 @@ create policy "change_logs_select"
     )
   );
 
--- pending_actions & (remaining) tables: NO client policies → deny-all for
--- the publishable key; only API routes with the secret key touch them.
--- (deliberately no policies created)
+-- pending_actions: API-mediated writes + the caller may read their OWN
+-- pending proposals (confirm/cancel endpoints re-load them for re-validation).
+drop policy if exists pending_select on public.pending_actions;
+create policy "pending_select"
+  on public.pending_actions for select
+  to authenticated
+  using (patient_id = (select auth.uid()));
+
+-- ── Table privileges ────────────────────────────────────────────────────────
+-- PostgREST checks role privileges BEFORE RLS. This project's default
+-- privileges did not include DML for `authenticated`, so grant explicitly.
+-- No DELETE: cancellation = status update; reset runs security-definer.
+grant select, insert, update on public.appointments    to authenticated;
+grant select, insert         on public.change_logs     to authenticated;
+grant select, insert         on public.chat_messages   to authenticated;
+grant select                 on public.profiles        to authenticated;
+grant select                 on public.doctors        to authenticated;
+grant select, insert, update on public.pending_actions to authenticated;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- reset_demo_data(): wipes dynamic data, restores the exact seed from the

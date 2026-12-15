@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDateTimeShort, isoTime } from "@/lib/clinic";
+import { formatDateShort, formatDateTimeShort, isoTime } from "@/lib/clinic";
 import type { AppointmentDTO } from "@/lib/types";
 import { StatusBadge } from "@/components/reception/StatusBadge";
 
@@ -109,7 +109,7 @@ function AppointmentRow({ appointment: a }: { appointment: AppointmentDTO }) {
         <div className="font-medium text-slate-900">{a.doctor.name}</div>
         <div className="text-xs text-slate-500">{a.doctor.specialty}</div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3">{formatDateTimeShort(a.startAt)}</td>
+      <td className="whitespace-nowrap px-4 py-3">{formatDateShort(a.startAt)}</td>
       <td className="whitespace-nowrap px-4 py-3 font-mono tabular-nums">
         {isoTime(a.startAt)}
       </td>
